@@ -12,11 +12,11 @@ except `APP_ENV=test`:
 | `CREDENTIAL_ENCRYPTION_KEY` | Encrypts stored Google OAuth tokens |
 | `OAUTH_STATE_SECRET` | Signs Google OAuth `state` values |
 
-Optional but recommended:
+Required for the Aurora voice integration:
 
 | Variable | Purpose |
 | --- | --- |
-| `AURORA_EVENT_TOKEN` | Bearer token for `/internal/sip-events`; the endpoint returns 503 while unset |
+| `AURORA_EVENT_TOKEN` | Independent bearer token (at least 32 characters) for `/internal/sip-events`; the endpoint returns 503 while unset |
 | `METRICS_TOKEN` | Bearer token for `/metrics`; production returns 404 while unset |
 | `TRUST_PROXY_HEADERS` | Set only behind a trusted reverse proxy that appends `X-Forwarded-For` |
 
