@@ -192,7 +192,9 @@ async def run_bot(
     if is_telephony_call:
         if not called_number:
             await db.close()
-            raise RuntimeError("Inbound telephony call has no trusted called number; refusing tenant fallback.")
+            raise RuntimeError(
+                "Inbound telephony call has no trusted called number; refusing tenant fallback."
+            )
         tenant = await tenants.by_phone_number(called_number)
         if tenant is None:
             await db.close()
