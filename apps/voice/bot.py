@@ -185,23 +185,29 @@ async def run_bot(
     from the salon's configured DID before any audio is processed.
     """
     deepgram_key = _required("DEEPGRAM_API_KEY", settings.deepgram_api_key)
+    is_telephony_call = external_call_id is not None
 
     db = DBSession()
     tenants = TenantRepository(db)
-    tenant = await tenants.by_phone_number(called_number) if called_number else None
-    if tenant is not None and tenant_slug and tenant.slug != tenant_slug:
-        await db.close()
-        raise RuntimeError("Configured tenant slug does not match the called number.")
-    if tenant is None:
+    if is_telephony_call:
+        if not called_number:
+            await db.close()
+            raise RuntimeError("Inbound telephony call has no trusted called number; refusing tenant fallback.")
+        tenant = await tenants.by_phone_number(called_number)
+        if tenant is None:
+            await db.close()
+            raise RuntimeError("Inbound telephony called number does not match a configured salon.")
+        if tenant_slug and tenant.slug != tenant_slug:
+            await db.close()
+            raise RuntimeError("Configured tenant slug does not match the called number.")
+    else:
         tenant_slug = tenant_slug or _required("VOICE_TENANT_SLUG", settings.voice_tenant_slug)
         tenant = await tenants.by_slug(tenant_slug)
-    if tenant is None:
-        await db.close()
-        raise RuntimeError(
-            f"VOICE_TENANT_SLUG={tenant_slug!r} does not match a salon in the database."
-        )
-
-    is_telephony_call = external_call_id is not None
+        if tenant is None:
+            await db.close()
+            raise RuntimeError(
+                f"VOICE_TENANT_SLUG={tenant_slug!r} does not match a salon in the database."
+            )
     external_call_id = external_call_id or f"webrtc_{uuid4().hex}"
     call_session = LiveCallSession(
         db,
