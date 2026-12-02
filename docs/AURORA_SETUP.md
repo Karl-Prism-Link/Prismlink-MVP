@@ -14,8 +14,10 @@ isolated Pipecat pipeline.
   host as Aurora.
 - The API's `DEEPGRAM_API_KEY`, selected LLM provider key, and tenant
   configuration must be valid.
-- The number in Aurora's called SIP URI should match the salon's configured
-  phone number. If it does not, set `VOICE_TENANT_SLUG` as the explicit fallback.
+- The called number in each inbound SIP event must match exactly one salon's
+  configured phone number. Unknown or missing numbers are rejected; there is no
+  telephony fallback to `VOICE_TENANT_SLUG`.
+- `VOICE_TENANT_SLUG` is reserved for browser/WebRTC development sessions.
 - Aurora's inbound offer must use PCMA (payload 8) or PCMU (payload 0), the
   codecs supported by Aurora's current no-transcode RTP bridge.
 
@@ -35,8 +37,10 @@ AURORA_MAX_ACTIVE_CALLS=8
 ```
 
 Configure Aurora to send `Authorization: Bearer <AURORA_EVENT_TOKEN>` on each
-callback to `/internal/sip-events`. The API rejects callbacks when this token
-is unset or invalid; source IP and loopback checks are not used for identity.
+callback to `/internal/sip-events`. The API returns `503` if the token is unset
+or shorter than 32 characters, and `401` for a missing or invalid bearer token.
+A source-IP allowlist is also applied as defence in depth; it does not replace
+token authentication.
 
 Set `AURORA_RTP_HOST` to Aurora's `local_ip` from its settings file. It must be
 the local interface address on which Aurora binds its RTP proxy, not the public

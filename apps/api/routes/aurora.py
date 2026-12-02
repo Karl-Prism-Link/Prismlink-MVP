@@ -183,12 +183,18 @@ async def receive_aurora_event(
     request: Request,
     authorization: str | None = Header(default=None),
 ) -> dict[str, str]:
-    """Accept callbacks only from Aurora over the private Tailscale interface.
+    """Accept authenticated callbacks from the configured Aurora host."""
+    expected_token = settings.aurora_event_token
+    if not expected_token or len(expected_token) < 32:
+        raise HTTPException(
+            status_code=503, detail="Aurora callback authentication is not configured"
+        )
 
-    Current Aurora builds identify themselves by their stable Tailscale source IP
-    and do not yet attach a callback bearer token. If an event token is configured,
-    additionally require it; never accept callbacks from arbitrary network clients.
-    """
+    supplied_token = authorization or ""
+    expected_header = f"Bearer {expected_token}"
+    if not hmac.compare_digest(supplied_token.encode("utf-8"), expected_header.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Invalid Aurora event credentials")
+
     client_host = request.client.host if request.client else ""
     try:
         source_ip = ipaddress.ip_address(client_host)
@@ -198,12 +204,17 @@ async def receive_aurora_event(
     if not trusted_source:
         raise HTTPException(status_code=403, detail="Aurora callback source is not trusted")
 
-    expected_token = settings.aurora_event_token
-    if expected_token:
-        supplied_token = authorization or ""
-        expected_header = f"Bearer {expected_token}"
-        if not hmac.compare_digest(supplied_token.encode("utf-8"), expected_header.encode("utf-8")):
-            raise HTTPException(status_code=401, detail="Invalid Aurora event credentials")
+    allowed_events = {
+        "trunk.registered",
+        "trunk.registration_failed",
+        "call.ringing",
+        "call.ended",
+        "call.cancel_received",
+        "call.bye_received",
+    }
+    if event.event not in allowed_events:
+        raise HTTPException(status_code=422, detail="Unsupported Aurora event")
+
     if event.event in {"trunk.registered", "trunk.registration_failed"}:
         log.info("Aurora trunk event: %s status=%s", event.event, event.details.get("status"))
         return {"status": "accepted"}
