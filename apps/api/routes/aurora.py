@@ -186,7 +186,9 @@ async def receive_aurora_event(
     """Accept authenticated callbacks from the configured Aurora host."""
     expected_token = settings.aurora_event_token
     if not expected_token or len(expected_token) < 32:
-        raise HTTPException(status_code=503, detail="Aurora callback authentication is not configured")
+        raise HTTPException(
+            status_code=503, detail="Aurora callback authentication is not configured"
+        )
 
     supplied_token = authorization or ""
     expected_header = f"Bearer {expected_token}"
