@@ -44,7 +44,9 @@ async def test_aurora_callback_rejects_unknown_event_names(monkeypatch):
 
     token = "a" * 48
     monkeypatch.setattr(aurora, "settings", Settings(_env_file=None, aurora_event_token=token))
-    event = aurora.AuroraEvent(event="call.injected", call_id="00000000-0000-0000-0000-000000000001")
+    event = aurora.AuroraEvent(
+        event="call.injected", call_id="00000000-0000-0000-0000-000000000001"
+    )
 
     with pytest.raises(HTTPException) as exc:
         await aurora.receive_aurora_event(event, _request(), authorization=f"Bearer {token}")
