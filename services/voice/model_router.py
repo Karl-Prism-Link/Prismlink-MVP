@@ -33,6 +33,13 @@ _CONSEQUENTIAL_ACTION_RE = re.compile(
     r"\b(?:book|booking|schedule|reserve|cancel(?:lation)?|reschedul(?:e|ing)|move|change)\b",
     re.I,
 )
+_GENERIC_APPOINTMENT_REQUEST_RE = re.compile(
+    r"\b(?:can|could|would)\s+i\s+(?:please\s+)?(?:get|have)\s+(?:an?\s+)?appointment\b|"
+    r"\b(?:i\s+(?:want|need|would\s+like)\s+(?:to\s+)?(?:get|have|make)\s+(?:an?\s+)?appointment|"
+    r"make\s+(?:an?\s+)?appointment|"
+    r"get\s+(?:me\s+)?(?:an?\s+)?appointment)\b",
+    re.I,
+)
 _CORRECTION_RE = re.compile(
     r"\b(?:actually|instead|correction|correct that|change that|not that|wrong|i meant|"
     r"rather|different|another|resched|cancel|move my appointment|change my appointment)\b",
@@ -56,6 +63,14 @@ _ENQUIRY_RE = re.compile(
 
 def _clean(text: str | None) -> str:
     return " ".join(str(text or "").split()).strip()
+
+
+def is_generic_appointment_request(text: str | None) -> bool:
+    """Recognise a direct request to get an appointment without explicit booking verbs."""
+    lowered = _clean(text).casefold()
+    if not lowered or re.search(r"\b(?:cancel|reschedul?e|rescheduling|move|change)\b", lowered):
+        return False
+    return bool(_GENERIC_APPOINTMENT_REQUEST_RE.search(lowered))
 
 
 def route_voice_turn(
@@ -117,7 +132,7 @@ def route_voice_turn(
     # callback updates state, so a fresh booking must supersede stale
     # appointment_management/cancel/reschedule scope. Tool handlers still enforce
     # confirmation and all mutation safety checks.
-    if _CONSEQUENTIAL_ACTION_RE.search(lowered):
+    if _CONSEQUENTIAL_ACTION_RE.search(lowered) or is_generic_appointment_request(lowered):
         return RoutingDecision(ModelTier.REASONING, "consequential_action_request", use_tools=True)
 
     if intent in {"cancel", "reschedule", "appointment_management"}:

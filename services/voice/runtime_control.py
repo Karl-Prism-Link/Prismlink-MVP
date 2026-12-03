@@ -9,6 +9,8 @@ from collections import deque
 from collections.abc import Sequence
 from typing import Any
 
+from services.voice.model_router import is_generic_appointment_request
+
 STATE_MARKER = "PRISM_LINK_STATE:"
 
 
@@ -152,7 +154,9 @@ def select_voice_tool_schemas(
             requested.add("reschedule")
         if re.search(r"\b(cancel|cancellation)\b", text):
             requested.add("cancel")
-        if re.search(r"\b(?:book|schedule|reserve)\b", text):
+        if re.search(r"\b(?:book|schedule|reserve)\b", text) or is_generic_appointment_request(
+            text
+        ):
             requested.add("booking")
         if len(requested) == 1:
             scope_intent = next(iter(requested))
