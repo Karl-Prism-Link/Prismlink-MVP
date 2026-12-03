@@ -258,3 +258,52 @@ def test_current_booking_turn_overrides_stale_appointment_management_intent():
     assert {"book_appointment", "check_availability"} <= selected_names
     assert "reschedule_appointment" not in selected_names
     assert "cancel_appointment" not in selected_names
+
+
+def test_generic_appointment_request_overrides_stale_enquiry_intent():
+    result = decision(intent="enquiry", latest_user_text="Can I get an appointment?")
+    assert result.tier is ModelTier.REASONING
+    assert result.use_tools is True
+    assert result.reason == "consequential_action_request"
+    tools = [
+        {"type": "function", "function": {"name": name}}
+        for name in (
+            "get_salon_information",
+            "check_availability",
+            "book_appointment",
+            "find_appointments",
+            "reschedule_appointment",
+            "cancel_appointment",
+            "take_message",
+        )
+    ]
+    selected = select_voice_tool_schemas(
+        tools,
+        intent="enquiry",
+        routing_reason=result.reason,
+        latest_user_text="Can I get an appointment?",
+    )
+    names = {tool["function"]["name"] for tool in selected}
+    assert names == {
+        "get_salon_information",
+        "check_availability",
+        "book_appointment",
+        "take_message",
+    }
+
+
+def test_generic_appointment_request_variants_are_recognised():
+    for phrase in (
+        "Can I get an appointment?",
+        "Could I have an appointment, please?",
+        "I'd like to make an appointment.",
+        "I need to get an appointment.",
+    ):
+        assert decision(intent="enquiry", latest_user_text=phrase).reason == (
+            "consequential_action_request"
+        )
+
+
+def test_appointment_information_question_remains_an_enquiry():
+    result = decision(intent="enquiry", latest_user_text="What appointments do you offer?")
+    assert result.reason == "salon_enquiry"

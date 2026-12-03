@@ -9,6 +9,8 @@ from collections import deque
 from collections.abc import Sequence
 from typing import Any
 
+from services.voice.model_router import is_generic_appointment_request
+
 STATE_MARKER = "PRISM_LINK_STATE:"
 
 
@@ -152,7 +154,9 @@ def select_voice_tool_schemas(
             requested.add("reschedule")
         if re.search(r"\b(cancel|cancellation)\b", text):
             requested.add("cancel")
-        if re.search(r"\b(?:book|schedule|reserve)\b", text):
+        if re.search(r"\b(?:book|schedule|reserve)\b", text) or is_generic_appointment_request(
+            text
+        ):
             requested.add("booking")
         if len(requested) == 1:
             scope_intent = next(iter(requested))
@@ -176,13 +180,14 @@ def select_voice_tool_schemas(
 
 
 def is_rate_limit_error(error_text: str) -> bool:
+    """Identify provider rate limits, not local admission-guard rejections."""
     text = (error_text or "").lower()
-    return (
-        "429" in text
-        or "rate limit" in text
-        or "rate_limit_exceeded" in text
-        or "local_tpm_budget_exceeded" in text
-    )
+    return "429" in text or "rate limit" in text or "rate_limit_exceeded" in text
+
+
+def is_local_tpm_budget_error(error_text: str) -> bool:
+    """Identify requests rejected locally before reaching the LLM provider."""
+    return "local_tpm_budget_exceeded" in (error_text or "").lower()
 
 
 def is_generic_booking_request(text: str) -> bool:
