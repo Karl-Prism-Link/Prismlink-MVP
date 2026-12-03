@@ -36,7 +36,6 @@ def test_rate_limit_recovery_uses_booking_state_instead_of_repeat_loop():
     )
 
 
-
 def test_enquiry_rate_limit_recovery_does_not_assume_the_question_was_about_offers():
     source = (Path(__file__).parents[1] / "apps" / "voice" / "bot.py").read_text()
     recovery = source[
