@@ -56,7 +56,7 @@ _CONTACT_CAPTURE_RE = re.compile(
 )
 _ENQUIRY_RE = re.compile(
     r"\b(?:open|opening|close|closing|hours|price|cost|service|services|staff|address|parking|"
-    r"how long|duration|do you offer|what do you offer)\b",
+    r"offers?|deals?|promotions?|promo|how long|duration|do you offer|what do you offer)\b",
     re.I,
 )
 
