@@ -327,7 +327,9 @@ async def run_bot(
                     )
                     explicit_new_intent = has_explicit_new_intent(latest_user_normalized)
                     reschedule_turn = explicit_reschedule or (
-                        call_session.voice_state.intent == "reschedule" and not explicit_new_intent
+                        call_session.voice_state.intent == "reschedule"
+                        and not explicit_new_intent
+                        and decision.reason != "consequential_action_request"
                     )
                     # Enquiry turns expose only salon-information and safe message
                     # tools. Use a compact, safety-complete prompt for that workflow;

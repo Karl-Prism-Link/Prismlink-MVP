@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from apps.voice.prompt import build_voice_system_prompt_for_turn
 from services.voice.model_router import route_voice_turn
 
@@ -95,3 +97,71 @@ def test_first_enquiry_persists_intent_through_tool_result_readback():
 
     assert readback_decision.reason == "tool_result_readback"
     assert session.voice_state.intent == "enquiry"
+
+
+def test_generic_appointment_overrides_stale_reschedule_prompt():
+    decision = route_voice_turn(
+        intent="reschedule",
+        service=None,
+        starts_at=None,
+        last_tool=None,
+        last_tool_ok=None,
+        confirmed=False,
+        latest_user_text="Can I get an appointment?",
+    )
+    assert decision.reason == "consequential_action_request"
+
+    tenant = SimpleNamespace(name="Test Salon", timezone="Pacific/Auckland")
+    prompt = build_voice_system_prompt_for_turn(
+        tenant,
+        intent="reschedule",
+        default_prompt="FULL DEFAULT RECEPTIONIST PROMPT",
+        reschedule=False,
+        routing_reason=decision.reason,
+    )
+    assert prompt == "FULL DEFAULT RECEPTIONIST PROMPT"
+
+
+def test_offer_question_uses_compact_enquiry_route():
+    decision = route_voice_turn(
+        intent="unknown",
+        service=None,
+        starts_at=None,
+        last_tool=None,
+        last_tool_ok=None,
+        confirmed=False,
+        latest_user_text="Do you have any current offers?",
+    )
+    assert decision.reason == "salon_enquiry"
+
+    tenant = SimpleNamespace(name="Test Salon")
+    prompt = build_voice_system_prompt_for_turn(
+        tenant,
+        intent="unknown",
+        default_prompt="FULL DEFAULT RECEPTIONIST PROMPT",
+        routing_reason=decision.reason,
+    )
+    assert "ENQUIRIES AND CONTEXT" in prompt
+    assert "FULL DEFAULT RECEPTIONIST PROMPT" not in prompt
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Do you have any current offers?",
+        "What deals are running?",
+        "Are there any promotions on?",
+        "Do you have a promo at the moment?",
+    ],
+)
+def test_offer_variants_route_as_enquiries(text):
+    decision = route_voice_turn(
+        intent="unknown",
+        service=None,
+        starts_at=None,
+        last_tool=None,
+        last_tool_ok=None,
+        confirmed=False,
+        latest_user_text=text,
+    )
+    assert decision.reason == "salon_enquiry"
