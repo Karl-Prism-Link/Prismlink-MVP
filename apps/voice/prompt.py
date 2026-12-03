@@ -486,6 +486,10 @@ def build_voice_system_prompt_for_turn(
     """Choose a safety-complete prompt scoped to the active voice workflow."""
     if reschedule:
         return build_voice_reschedule_system_prompt(tenant)
+    # The current utterance wins over a stale workflow value when Pipecat
+    # builds a context frame before on_user_turn_stopped updates session state.
+    if routing_reason == "consequential_action_request":
+        return default_prompt
     if intent == "enquiry" or routing_reason == "salon_enquiry":
         return build_voice_enquiry_system_prompt(tenant)
     return default_prompt

@@ -145,7 +145,7 @@ def _route_voice_context_turn(messages: list[dict], call_session: LiveCallSessio
         ),
         call_session.latest_caller_transcript or "",
     )
-    return route_voice_turn(
+    decision = route_voice_turn(
         intent=call_session.voice_state.intent,
         service=call_session.voice_state.service,
         starts_at=call_session.voice_state.starts_at,
@@ -155,6 +155,13 @@ def _route_voice_context_turn(messages: list[dict], call_session: LiveCallSessio
         latest_user_text=latest_user,
         after_tool_result=bool(messages and messages[-1].get("role") == "tool"),
     )
+    # Persist the workflow selected from the caller's utterance. A subsequent
+    # tool-result completion is routed as tool_result_readback, so relying only
+    # on that transient route reason would restore the full default prompt and
+    # lose enquiry-specific recovery when the session intent is still unknown.
+    if decision.reason == "salon_enquiry":
+        call_session.voice_state.intent = "enquiry"
+    return decision
 
 
 class DuplicateSpeechSuppressor(FrameProcessor):
